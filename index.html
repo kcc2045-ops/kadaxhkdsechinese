@@ -18,21 +18,28 @@
 <body class="bg-[#fcfbf7] text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen">
 
     <nav class="sticky top-0 z-50 backdrop-blur-md bg-[#fcfbf7]/90 dark:bg-slate-950/90 border-b border-teal-100 dark:border-slate-800">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <a href="#" onclick="navigateTo('home')" class="flex items-center gap-2 font-bold text-xl text-teal-700 dark:text-teal-400 font-serif">
-                <i data-lucide="book-open" class="w-6 h-6"></i><span>範文十二式 <span class="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full dark:bg-red-900/50 dark:text-red-300">終極完整版</span></span>
-            </a>
-            <div class="flex items-center gap-4 sm:gap-6">
-                <button onclick="navigateTo('home')" class="text-sm font-medium hover:text-teal-600 transition">總覽</button>
-                <button onclick="navigateTo('quiz')" class="flex items-center gap-1 text-sm font-medium hover:text-teal-600 transition">
-                    <i data-lucide="award" class="w-4 h-4"></i> 深度測驗
-                </button>
-                <button onclick="toggleDarkMode()" class="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 transition">
-                    <i data-lucide="moon" id="theme-icon" class="w-5 h-5 text-teal-700 dark:text-amber-400"></i>
-                </button>
-            </div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <!-- 左側標題 Logo -->
+        <a href="#" onclick="navigateTo('home')" class="flex items-center gap-2 font-bold text-xl text-teal-700 dark:text-teal-400 font-serif">
+            <i data-lucide="book-open" class="w-6 h-6"></i>
+            <span>範文十二式 <span class="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full dark:bg-red-900/50 dark:text-red-300">終極完整版</span></span>
+        </a>
+
+        <!-- 右側功能按鈕 -->
+        <div class="flex items-center gap-4 sm:gap-6">
+            <button onclick="navigateTo('home')" class="text-sm font-medium hover:text-teal-600 transition">總覽</button>
+            <button onclick="navigateTo('quiz')" class="flex items-center gap-1 text-sm font-medium hover:text-teal-600 transition">
+                <i data-lucide="award" class="w-4 h-4"></i> 深度測驗
+            </button>
+            <button onclick="openProgressModal()" class="flex items-center gap-1 text-sm font-medium text-teal-600 dark:text-teal-400 hover:text-teal-800 dark:hover:text-teal-200 transition">
+                <i data-lucide="bar-chart-2" class="w-4 h-4"></i> 學習進度
+            </button>
+            <button onclick="toggleDarkMode()" class="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 transition">
+                <i data-lucide="moon" id="theme-icon" class="w-5 h-5 text-teal-700 dark:text-amber-400"></i>
+            </button>
         </div>
-    </nav>
+    </div>
+</nav>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
@@ -667,37 +674,301 @@
         }
 
         function submitQuiz(index) {
-            if (selectedAnswer !== null) return; // 已經作答過
-            selectedAnswer = index;
-            const q = quizArticle.q[quizIndex];
-            
-            // 停用所有按鈕
-            q.o.forEach((_, i) => {
-                const btn = document.getElementById(`opt-${i}`);
-                btn.disabled = true;
-                btn.className = "w-full text-left p-5 rounded-2xl border-2 text-base font-medium opacity-60"; // 預設變淡
-            });
-            
-            // 標示正確答案
-            document.getElementById(`opt-${q.a}`).className = "w-full text-left p-5 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 font-bold scale-[1.02] transition-all shadow-md";
-            
-            // 如果答錯，標示錯誤選擇
-            if(index !== q.a) {
-                document.getElementById(`opt-${index}`).className = "w-full text-left p-5 rounded-2xl border-2 border-red-400 bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300 font-bold";
-                document.getElementById('quiz-feedback-text').innerHTML = `<i data-lucide="x-circle" class="w-6 h-6 text-red-500"></i> <span class="text-red-500">答錯囉，正確答案是選項 ${q.a + 1}</span>`;
-            } else {
-                document.getElementById('quiz-feedback-text').innerHTML = `<i data-lucide="check-circle-2" class="w-6 h-6 text-emerald-500"></i> <span class="text-emerald-600">太棒了！完全正確。</span>`;
-            }
-            
-            document.getElementById('quiz-feedback').classList.remove('hidden');
-            lucide.createIcons();
+    if (selectedAnswer !== null) return;
+    selectedAnswer = index;
+    const q = quizArticle.q[quizIndex];
+
+    // 停用所有按鈕
+    q.o.forEach((_, i) => {
+        const btn = document.getElementById(`opt-${i}`);
+        if (btn) {
+            btn.disabled = true;
+            btn.className = "w-full text-left p-5 rounded-2xl border-2 text-base font-medium opacity-60";
         }
+    });
+
+    // 標示正確答案
+    const correctBtn = document.getElementById(`opt-${q.a}`);
+    if (correctBtn) {
+        correctBtn.className = "w-full text-left p-5 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 font-bold scale-[1.02] transition-all shadow-md";
+    }
+
+    // 精準定位 db 資料庫中的文章與題目
+    const currentArticle = db.find(item => item.id === quizArticle.id || item.title === quizArticle.title) || quizArticle;
+    const articleId = currentArticle.id || currentArticle.title;
+
+    // 紀錄作答結果至 localStorage
+    let userAnswers = JSON.parse(localStorage.getItem('dse_quiz_answers')) || {};
+    if (!userAnswers[articleId]) userAnswers[articleId] = {};
+    userAnswers[articleId][quizIndex] = (index === q.a);
+    localStorage.setItem('dse_quiz_answers', JSON.stringify(userAnswers));
+
+    // 自動統計總題數與答對率
+    const articleRecord = userAnswers[articleId];
+    const totalQuestions = currentArticle.q ? currentArticle.q.length : 1;
+    const correctCount = Object.values(articleRecord).filter(isCorrect => isCorrect === true).length;
+
+    // 寫入進度表
+    saveProgress(articleId, correctCount, totalQuestions);
+
+    // 顯示答案反饋
+    const feedbackText = document.getElementById('quiz-feedback-text');
+    if (index !== q.a) {
+        feedbackText.innerHTML = `<i data-lucide="x-circle" class="w-6 h-6 text-red-500"></i><span class="text-red-500">答錯囉，正確答案是選項 ${q.a + 1}</span>`;
+    } else {
+        feedbackText.innerHTML = `<i data-lucide="check-circle-2" class="w-6 h-6 text-emerald-500"></i><span class="text-emerald-600">太棒了！完全正確。</span>`;
+    }
+
+    document.getElementById('quiz-feedback').classList.remove('hidden');
+    if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+}
         
-        function nextQuiz() { 
-            selectedAnswer = null;
-            quizIndex = (quizIndex + 1) % quizArticle.q.length; 
-            renderTest(); 
+        // ================= 測驗結算機制 =================
+
+function nextQuiz() {
+    // 如果已經做完最後一題，按下「下一題」時直接進入結算畫面
+    if (quizIndex >= quizArticle.q.length - 1) {
+        showQuizSummary();
+        return;
+    }
+    selectedAnswer = null;
+    quizIndex++;
+    renderTest();
+}
+
+function showQuizSummary() {
+    const currentArticle = db.find(item => item.id === quizArticle.id || item.title === quizArticle.title) || quizArticle;
+    const articleId = currentArticle.id || currentArticle.title;
+    const userAnswers = JSON.parse(localStorage.getItem('dse_quiz_answers')) || {};
+    const articleRecord = userAnswers[articleId] || {};
+
+    const total = currentArticle.q.length;
+    const score = Object.values(articleRecord).filter(isCorrect => isCorrect === true).length;
+    const percent = Math.round((score / total) * 100);
+
+    // 隱藏答案反饋，更新卡片標題
+    document.getElementById('quiz-counter-tag').innerText = "測驗完成";
+    document.getElementById('quiz-question-text').innerText = `《${currentArticle.title}》測驗結算`;
+    document.getElementById('quiz-feedback').classList.add('hidden');
+
+    // 依據分數調整評語與色彩
+    let title = "要再加油喔！";
+    let badgeColor = "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300";
+    if (percent >= 80) {
+        title = "太棒了！完美掌握！";
+        badgeColor = "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300";
+    } else if (percent >= 50) {
+        title = "表現不錯，繼續保持！";
+        badgeColor = "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300";
+    }
+
+    // 將選項區塊動態替換成結算成績卡
+    document.getElementById('quiz-options-container').innerHTML = `
+        <div class="text-center py-6 space-y-5">
+            <div class="inline-flex p-3 rounded-full ${badgeColor}">
+                <i data-lucide="award" class="w-10 h-10"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-800 dark:text-slate-100 font-serif">${title}</h3>
+
+            <div class="bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-5 max-w-sm mx-auto border border-slate-100 dark:border-slate-700">
+                <div class="text-xs font-semibold text-slate-400 mb-1">本次答對成績</div>
+                <div class="text-3xl font-extrabold text-teal-600 dark:text-teal-400">
+                    ${score} <span class="text-base text-slate-400 font-normal">/ ${total} 題 (${percent}%)</span>
+                </div>
+            </div>
+
+            <div class="flex justify-center gap-3 pt-2">
+                <button onclick="restartQuiz()" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium rounded-xl transition flex items-center gap-2">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i> 再測一次
+                </button>
+                <button onclick="openProgressModal()" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium rounded-xl transition flex items-center gap-2">
+                    <i data-lucide="bar-chart-2" class="w-4 h-4"></i> 查看總進度
+                </button>
+            </div>
+        </div>
+    `;
+
+    if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+}
+
+function restartQuiz() {
+    selectedAnswer = null;
+    quizIndex = 0;
+    renderTest(); // 重新載入第 1 題並恢復選項介面
+}
+
+    function openProgressModal() {
+        const modal = document.getElementById('progressModal');
+        if (!modal) return;
+
+        const progress = JSON.parse(localStorage.getItem('dse_progress')) || {};
+        const progressList = document.getElementById('progressList');
+        const overallProgress = document.getElementById('overallProgress');
+        
+        let completedCount = 0;
+        let listHtml = '';
+
+        if (typeof db !== 'undefined' && db.length > 0) {
+            db.forEach((item) => {
+                const articleId = item.id || item.title;
+                const itemData = progress[articleId];
+                const totalQ = item.q ? item.q.length : 0;
+
+                if (itemData) completedCount++;
+
+                const percent = itemData ? itemData.percent : 0;
+                const scoreText = itemData ? `${itemData.score} / ${totalQ} 題 (${percent}%)` : `未測驗 (共 ${totalQ} 題)`;
+                
+                let barColorClass = 'bg-slate-200 dark:bg-slate-700';
+                let textColorClass = 'text-slate-400';
+                
+                if (itemData) {
+                    if (percent >= 80) { barColorClass = 'bg-emerald-500'; textColorClass = 'text-emerald-600 dark:text-emerald-400'; }
+                    else if (percent >= 50) { barColorClass = 'bg-amber-500'; textColorClass = 'text-amber-600 dark:text-amber-400'; }
+                    else { barColorClass = 'bg-red-500'; textColorClass = 'text-red-600 dark:text-red-400'; }
+                }
+
+                listHtml += `
+                    <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+                        <div class="flex justify-between items-center mb-2 text-sm font-medium">
+                            <span class="text-slate-700 dark:text-slate-300 font-serif">${item.title}</span>
+                            <span class="${textColorClass} text-xs sm:text-sm font-sans">${scoreText}</span>
+                        </div>
+                        <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                            <div class="${barColorClass} h-2 rounded-full transition-all duration-500" style="width: ${percent}%"></div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            const overallPercent = Math.round((completedCount / db.length) * 100) || 0;
+            overallProgress.innerHTML = `
+                <div class="flex justify-between items-end mb-2">
+                    <strong class="text-slate-800 dark:text-slate-200">全站範文測驗總進度</strong>
+                    <span class="text-sm font-bold text-teal-600 dark:text-teal-400">已完成 ${completedCount} / ${db.length} 篇 (${overallPercent}%)</span>
+                </div>
+                <div class="w-full bg-teal-100 dark:bg-slate-950 rounded-full h-3 overflow-hidden">
+                    <div class="bg-teal-500 h-3 rounded-full transition-all duration-500" style="width: ${overallPercent}%"></div>
+                </div>
+            `;
+            progressList.innerHTML = listHtml;
         }
+
+        modal.classList.remove('hidden');
+        modal.style.display = 'flex';
+        if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+    }
+
+    function closeProgressModal() {
+        const modal = document.getElementById('progressModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    window.addEventListener('click', function(event) {
+        const modal = document.getElementById('progressModal');
+        if (event.target === modal) closeProgressModal();
+    });
+        // ================= 學習進度功能 =================
+function saveProgress(articleId, score, total) {
+    let progress = JSON.parse(localStorage.getItem('dse_progress')) || {};
+    progress[articleId] = {
+        score: score,
+        total: total,
+        percent: Math.round((score / total) * 100)
+    };
+    localStorage.setItem('dse_progress', JSON.stringify(progress));
+}
+
+function openProgressModal() {
+    const progress = JSON.parse(localStorage.getItem('dse_progress')) || {};
+    const progressList = document.getElementById('progressList');
+    const overallProgress = document.getElementById('overallProgress');
+    
+    let completedCount = 0;
+    let listHtml = '';
+
+    if (typeof db !== 'undefined') {
+        db.forEach(item => {
+            const itemData = progress[item.id];
+            if (itemData) completedCount++;
+
+            const percent = itemData ? itemData.percent : 0;
+            const scoreText = itemData ? `${itemData.score}/${itemData.total} 題 (${percent}%)` : '未測驗';
+            
+            let barColorClass = 'bg-slate-200 dark:bg-slate-700';
+            let textColorClass = 'text-slate-400';
+            if (itemData) {
+                if (percent >= 80) { barColorClass = 'bg-emerald-500'; textColorClass = 'text-emerald-600 dark:text-emerald-400'; }
+                else if (percent >= 50) { barColorClass = 'bg-amber-500'; textColorClass = 'text-amber-600 dark:text-amber-400'; }
+                else { barColorClass = 'bg-red-500'; textColorClass = 'text-red-600 dark:text-red-400'; }
+            }
+
+            listHtml += `
+                <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div class="flex justify-between items-center mb-2 text-sm font-medium">
+                        <span class="text-slate-700 dark:text-slate-300">${item.title}</span>
+                        <span class="${textColorClass}">${scoreText}</span>
+                    </div>
+                    <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                        <div class="${barColorClass} h-2 rounded-full transition-all duration-500" style="width: ${percent}%"></div>
+                    </div>
+                </div>
+            `;
+        });
+
+        const overallPercent = Math.round((completedCount / db.length) * 100) || 0;
+        overallProgress.innerHTML = `
+            <div class="flex justify-between items-end mb-2">
+                <strong class="text-slate-800 dark:text-slate-200">總測驗解鎖進度</strong>
+                <span class="text-sm font-bold text-teal-600 dark:text-teal-400">${completedCount} / ${db.length} 篇</span>
+            </div>
+            <div class="w-full bg-teal-100 dark:bg-slate-950 rounded-full h-3 overflow-hidden">
+                <div class="bg-teal-500 h-3 rounded-full transition-all duration-500" style="width: ${overallPercent}%"></div>
+            </div>
+        `;
+        progressList.innerHTML = listHtml;
+    }
+
+    const modal = document.getElementById('progressModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    
+    if(typeof lucide !== 'undefined') { lucide.createIcons(); }
+}
+
+function closeProgressModal() {
+    const modal = document.getElementById('progressModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+window.addEventListener('click', function(event) {
+    const modal = document.getElementById('progressModal');
+    if (event.target === modal) {
+        closeProgressModal();
+    }
+});
     </script>
+    <!-- 📊 學習進度彈出視窗 (Tailwind版) -->
+<div id="progressModal" class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 transition-opacity">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 w-full max-w-2xl max-h-[80vh] overflow-y-auto shadow-2xl relative border border-slate-200 dark:border-slate-700">
+        <!-- 關閉按鈕 -->
+        <button onclick="closeProgressModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition">
+            <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+        
+        <h2 class="text-2xl font-bold text-teal-800 dark:text-teal-400 font-serif mb-4 flex items-center gap-2">
+            <i data-lucide="bar-chart-2" class="w-6 h-6"></i> 學習進度報告
+        </h2>
+        
+        <!-- 總進度 -->
+        <div id="overallProgress" class="mb-6 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl"></div>
+        
+        <hr class="border-slate-200 dark:border-slate-700 mb-4">
+        
+        <!-- 各篇進度列表 -->
+        <div id="progressList" class="space-y-4"></div>
+    </div>
+</div>
 </body>
 </html>
