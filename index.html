@@ -31,6 +31,9 @@
             <button onclick="navigateTo('quiz')" class="flex items-center gap-1 text-sm font-medium hover:text-teal-600 transition">
                 <i data-lucide="award" class="w-4 h-4"></i> 深度測驗
             </button>
+            <button onclick="navigateTo('dictation')" class="flex items-center gap-1 text-sm font-medium hover:text-teal-600 transition">
+    <i data-lucide="edit-3" class="w-4 h-4"></i> 默書練習
+</button>
             <button onclick="openProgressModal()" class="flex items-center gap-1 text-sm font-medium text-teal-600 dark:text-teal-400 hover:text-teal-800 dark:hover:text-teal-200 transition">
                 <i data-lucide="bar-chart-2" class="w-4 h-4"></i> 學習進度
             </button>
@@ -859,95 +862,376 @@ function restartQuiz() {
         if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
     }
 
-    function closeProgressModal() {
-        const modal = document.getElementById('progressModal');
-        if (modal) modal.style.display = 'none';
+    // 關閉進度視窗
+function closeProgressModal() {
+    const modal = document.getElementById('progressModal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex'); // 確保移除 flex 屬性
+        modal.style.display = 'none';   // 強制隱藏
     }
-
-    window.addEventListener('click', function(event) {
-        const modal = document.getElementById('progressModal');
-        if (event.target === modal) closeProgressModal();
-    });
+}
         // ================= 學習進度功能 =================
+// ==================== 學習進度功能 ====================
+// ==================== 學習進度核心功能 (完整修復版) ====================
+
+// 1. 儲存進度 (自動區分測驗與默書)
 function saveProgress(articleId, score, total) {
     let progress = JSON.parse(localStorage.getItem('dse_progress')) || {};
-    progress[articleId] = {
-        score: score,
-        total: total,
-        percent: Math.round((score / total) * 100)
-    };
+    
+    if (!progress[articleId] || progress[articleId].quizScore === undefined) {
+        const oldScore = progress[articleId] ? (progress[articleId].score || 0) : 0;
+        const oldTotal = progress[articleId] ? (progress[articleId].total || 0) : 0;
+        
+        progress[articleId] = {
+            quizScore: oldScore, 
+            quizTotal: oldTotal,
+            dictScore: 0,
+            dictTotal: 0,
+            score: oldScore,
+            total: oldTotal,
+            percent: oldTotal > 0 ? Math.round((oldScore / oldTotal) * 100) : 0
+        };
+    }
+
+    const dictView = document.getElementById('view-dictation');
+    const isDictation = dictView && !dictView.classList.contains('hidden');
+
+    if (isDictation) {
+        progress[articleId].dictScore = score;
+        progress[articleId].dictTotal = total;
+    } else {
+        progress[articleId].quizScore = score;
+        progress[articleId].quizTotal = total;
+    }
+
+    const finalScore = progress[articleId].quizScore + progress[articleId].dictScore;
+    const finalTotal = progress[articleId].quizTotal + progress[articleId].dictTotal;
+    
+    progress[articleId].score = finalScore;
+    progress[articleId].total = finalTotal;
+    progress[articleId].percent = finalTotal > 0 ? Math.round((finalScore / finalTotal) * 100) : 0;
+
     localStorage.setItem('dse_progress', JSON.stringify(progress));
 }
 
+// 2. 開啟進度視窗
 function openProgressModal() {
-    const progress = JSON.parse(localStorage.getItem('dse_progress')) || {};
+    const modal = document.getElementById('progressModal');
     const progressList = document.getElementById('progressList');
     const overallProgress = document.getElementById('overallProgress');
-    
+    if (!modal) return;
+
+    const progress = JSON.parse(localStorage.getItem('dse_progress')) || {};
     let completedCount = 0;
     let listHtml = '';
 
-    if (typeof db !== 'undefined') {
+    if (typeof db !== 'undefined' && progressList) {
         db.forEach(item => {
             const itemData = progress[item.id];
-            if (itemData) completedCount++;
+            if (itemData && (itemData.quizTotal > 0 || itemData.dictTotal > 0)) {
+                completedCount++;
+            }
 
             const percent = itemData ? itemData.percent : 0;
-            const scoreText = itemData ? `${itemData.score}/${itemData.total} 題 (${percent}%)` : '未測驗';
-            
             let barColorClass = 'bg-slate-200 dark:bg-slate-700';
             let textColorClass = 'text-slate-400';
-            if (itemData) {
+            
+            if (itemData && itemData.total > 0) {
                 if (percent >= 80) { barColorClass = 'bg-emerald-500'; textColorClass = 'text-emerald-600 dark:text-emerald-400'; }
                 else if (percent >= 50) { barColorClass = 'bg-amber-500'; textColorClass = 'text-amber-600 dark:text-amber-400'; }
                 else { barColorClass = 'bg-red-500'; textColorClass = 'text-red-600 dark:text-red-400'; }
             }
 
+            let detailHtml = '<span class="text-xs text-slate-400 mt-1 block">尚未開始學習</span>';
+            if (itemData && (itemData.quizTotal > 0 || itemData.dictTotal > 0)) {
+                const qText = itemData.quizTotal > 0 ? `選擇題: ${itemData.quizScore}/${itemData.quizTotal}` : '選擇題: 未測驗';
+                const dText = itemData.dictTotal > 0 ? `默書: ${itemData.dictScore}/${itemData.dictTotal}` : '默書: 未測驗';
+                detailHtml = `<div class="flex gap-4 mt-1"><span class="text-xs text-slate-500 dark:text-slate-400">${qText}</span><span class="text-xs text-slate-500 dark:text-slate-400">${dText}</span></div>`;
+            }
+
+            const scoreText = (itemData && itemData.total > 0) ? `${itemData.score}/${itemData.total} 題 (${percent}%)` : '0 題 (0%)';
+
             listHtml += `
-                <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
-                    <div class="flex justify-between items-center mb-2 text-sm font-medium">
-                        <span class="text-slate-700 dark:text-slate-300">${item.title}</span>
-                        <span class="${textColorClass}">${scoreText}</span>
+                <div class="mb-5">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-slate-700 dark:text-slate-200 font-bold">${item.title}</span>
+                        <span class="${textColorClass} font-bold text-sm">${scoreText}</span>
                     </div>
-                    <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2">
                         <div class="${barColorClass} h-2 rounded-full transition-all duration-500" style="width: ${percent}%"></div>
                     </div>
+                    ${detailHtml}
                 </div>
             `;
         });
 
-        const overallPercent = Math.round((completedCount / db.length) * 100) || 0;
-        overallProgress.innerHTML = `
-            <div class="flex justify-between items-end mb-2">
-                <strong class="text-slate-800 dark:text-slate-200">總測驗解鎖進度</strong>
-                <span class="text-sm font-bold text-teal-600 dark:text-teal-400">${completedCount} / ${db.length} 篇</span>
-            </div>
-            <div class="w-full bg-teal-100 dark:bg-slate-950 rounded-full h-3 overflow-hidden">
-                <div class="bg-teal-500 h-3 rounded-full transition-all duration-500" style="width: ${overallPercent}%"></div>
-            </div>
-        `;
+        if (overallProgress) {
+            const overallPercent = Math.round((completedCount / db.length) * 100) || 0;
+            overallProgress.innerHTML = `
+                <div class="flex justify-between items-end mb-2">
+                    <strong class="text-slate-800 dark:text-slate-200">全站測驗與默書總進度</strong>
+                    <span class="text-sm font-bold text-teal-600 dark:text-teal-400">已學習 ${completedCount} / ${db.length} 篇 (${overallPercent}%)</span>
+                </div>
+                <div class="w-full bg-teal-100 dark:bg-slate-950 rounded-full h-3 overflow-hidden">
+                    <div class="bg-teal-500 h-3 rounded-full transition-all duration-500" style="width: ${overallPercent}%"></div>
+                </div>
+            `;
+        }
         progressList.innerHTML = listHtml;
     }
 
-    const modal = document.getElementById('progressModal');
     modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    
-    if(typeof lucide !== 'undefined') { lucide.createIcons(); }
+    modal.style.display = 'flex';
+    if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
 }
 
+// 3. 關閉視窗功能
 function closeProgressModal() {
     const modal = document.getElementById('progressModal');
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.style.display = 'none';
+    }
 }
 
-window.addEventListener('click', function(event) {
+// 4. 全局自動點擊攔截 (解決按鈕與背景點擊無反應問題)
+document.addEventListener('click', function(e) {
     const modal = document.getElementById('progressModal');
-    if (event.target === modal) {
+    if (!modal || modal.classList.contains('hidden') || modal.style.display === 'none') return;
+
+    // 點擊黑色半透明背景關閉
+    if (e.target === modal) {
+        closeProgressModal();
+    }
+    
+    // 點擊右上角叉叉區域 (包含按鈕與圖示) 關閉
+    if (e.target.closest('#progressModal button') || e.target.closest('[onclick*="closeProgressModal"]')) {
         closeProgressModal();
     }
 });
+// ================= 默書系統核心邏輯 =================
+
+let currentDictationArticle = null;
+let currentDictationIndex = 0;
+let dictationCorrectCount = 0;
+
+// 切換頁面視圖
+function navigateTo(viewName) {
+    document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+    const targetView = document.getElementById(`view-${viewName}`);
+    if (targetView) targetView.classList.remove('hidden');
+
+    if (viewName === 'dictation') {
+        initDictationModule();
+    }
+}
+
+// 初始化默書選單與題庫
+function initDictationModule() {
+    const select = document.getElementById('dictation-article-select');
+    if (!select || typeof db === 'undefined' || db.length === 0) return;
+
+    // 自動填入 db 下拉選單
+    select.innerHTML = db.map((item, index) => `<option value="${index}">${item.title}</option>`).join('');
+    loadDictationArticle(0);
+}
+
+// 載入指定文章的默書題
+// 載入指定文章的默書題
+function loadDictationArticle(index) {
+    currentDictationArticle = db[index];
+    currentDictationIndex = 0;
+    dictationCorrectCount = 0;
+
+    // 若 db 中無 dictation 欄位，根據文章標題自動配對 5 題！(完全不用改 db)
+    if (!currentDictationArticle.dictation) {
+        const title = currentDictationArticle.title || "";
+        
+        if (title.includes("論語")) {
+            currentDictationArticle.dictation = [
+                { text: "學而不思則罔，{思而不學則殆}。" },
+                { text: "人不知而不慍，{不亦君子乎}？" },
+                { text: "溫故而知新，{可以為師矣}。" },
+                { text: "君子坦蕩蕩，{小人長戚戚}。" },
+                { text: "己所不欲，{勿施於人}。" }
+            ];
+        } else if (title.includes("魚我所欲也")) {
+            currentDictationArticle.dictation = [
+                { text: "生，亦我所欲也；義，亦我所欲也。二者不可得兼，{捨生而取義者也}。" },
+                { text: "呼爾而與之，{行道之人弗受}。" },
+                { text: "萬鍾則不辯禮義而受之，{萬鍾於我何加焉}！" },
+                { text: "鄉為身死而不受，{今為所識窮乏者得我而為之}。" },
+                { text: "此之謂{失其本心}。" }
+            ];
+        } else if (title.includes("勸學")) {
+            currentDictationArticle.dictation = [
+                { text: "青，取之於藍，{而青於藍}。" },
+                { text: "木直中繩，輮以為輪，{其曲中規}。" },
+                { text: "故木受繩則直，{金就礪則利}。" },
+                { text: "故不積跬步，{無以至千里}。" },
+                { text: "鍥而捨之，朽木不折；{鍥而不捨，金石可鏤}。" }
+            ];
+        } else if (title.includes("逍遙遊")) {
+            currentDictationArticle.dictation = [
+                { text: "鵬之徙於南冥也，{水擊三千里}。" },
+                { text: "摶扶搖而上者九萬里，{去以六月息者也}。" },
+                { text: "且夫水之積也不厚，{則其負大舟也無力}。" },
+                { text: "小知不及大知，{小年不及大年}。" },
+                { text: "故夫知效一官，行比一鄉，{德合一君，而徵一國者}。" }
+            ];
+        } else if (title.includes("師說")) {
+            currentDictationArticle.dictation = [
+                { text: "師者，{所以傳道受業解惑也}。" },
+                { text: "吾師道也，{夫庸知其年之先後生於吾乎}？" },
+                { text: "是故無貴無賤，無長無少，{道之所存，師之所存也}。" },
+                { text: "句讀之不知，惑之不解，或師焉，或不焉，{小學而大遺}，吾未見其明也。" },
+                { text: "位卑則足羞，{官盛則近諛}。" }
+            ];
+        } else if (title.includes("西山")) {
+            currentDictationArticle.dictation = [
+                { text: "自余為僇人，{居是州，恆惴慄}。" },
+                { text: "其隙也，則施施而行，{漫漫而遊}。" },
+                { text: "縈青繚白，外與天際，{四望如一}。" },
+                { text: "悠悠乎與顥氣俱，{而莫得其涯}。" },
+                { text: "心凝形釋，{與萬化冥合}。" }
+            ];
+        } else if (title.includes("岳陽樓")) {
+            currentDictationArticle.dictation = [
+                { text: "銜遠山，吞長江，{浩浩湯湯，橫無際涯}。" },
+                { text: "登斯樓也，則有去國懷鄉，{憂讒畏譏}，滿目蕭然，感極而悲者矣。" },
+                { text: "至若春和景明，{波瀾不驚}，上下天光，一碧萬頃。" },
+                { text: "不以物喜，{不以己悲}。" },
+                { text: "先天下之憂而憂，{後天下之樂而樂}。" }
+            ];
+        } else if (title.includes("六國")) {
+            currentDictationArticle.dictation = [
+                { text: "六國破滅，非兵不利，戰不善，{弊在賄秦}。" },
+                { text: "不賂者以賂者喪。蓋失強援，{不能獨完}。" },
+                { text: "思厥先祖父，暴霜露，斬荊棘，{以有尺寸之地}。" },
+                { text: "以地事秦，猶抱薪救火，{薪不盡，火不滅}。" },
+                { text: "苟以天下之大，{而從六國破亡之故事}，是又在六國下矣。" }
+            ];
+        } else if (title.includes("出師表")) {
+            currentDictationArticle.dictation = [
+                { text: "然侍衛之臣不懈於內，{忠志之士忘身於外者}，蓋追先帝之殊遇，欲報之於陛下也。" },
+                { text: "宮中府中，俱為一體，{陟罰臧否，不宜異同}。" },
+                { text: "親賢臣，遠小人，{此先漢所以興隆也}。" },
+                { text: "臣本布衣，躬耕於南陽，{苟全性命於亂世，不求聞達於諸侯}。" },
+                { text: "受任於敗軍之際，{奉命於危難之間}。" }
+            ];
+        } else if (title.includes("廉頗") || title.includes("藺相如")) {
+            currentDictationArticle.dictation = [
+                { text: "夫趙強而燕弱，而君幸於趙王，{故燕王欲結於君}。" },
+                { text: "均之二策，{寧許以負秦曲}。" },
+                { text: "臣所以去親戚而事君者，{徒慕君之高義也}。" },
+                { text: "顧吾念之，強秦之所以不敢加兵於趙者，{徒以吾兩人在也}。" },
+                { text: "吾所以為此者，{以先國家之急而後私讎也}。" }
+            ];
+        } else if (title.includes("唐") || title.includes("詩") || title.includes("山居秋暝")) {
+            currentDictationArticle.dictation = [
+                { text: "明月松間照，{清泉石上流}。" },
+                { text: "隨意春芳歇，{王孫自可留}。" },
+                { text: "舉杯邀明月，{對影成三人}。" },
+                { text: "醒時同交歡，{醉後各分散}。" },
+                { text: "錦江春色來天地，{玉壘浮雲變古今}。" }
+            ];
+        } else if (title.includes("宋") || title.includes("詞") || title.includes("念奴嬌")) {
+            currentDictationArticle.dictation = [
+                { text: "大江東去，浪淘盡，{千古風流人物}。" },
+                { text: "尋尋覓覓，冷冷清清，{悽悽慘慘戚戚}。" },
+                { text: "梧桐更兼細雨，到黃昏、{點點滴滴}。" },
+                { text: "眾裡尋他千百度；驀然回首，{那人卻在，燈火闌珊處}。" },
+                { text: "蛾兒雪柳黃金縷，{笑語盈盈暗香去}。" }
+            ];
+        } else {
+            // 防呆機制：如果標題都不符合，顯示預設的 5 題
+            currentDictationArticle.dictation = [
+                { text: "系統預設題目一：{請填寫解答}。" },
+                { text: "系統預設題目二：{請填寫解答}。" },
+                { text: "系統預設題目三：{請填寫解答}。" },
+                { text: "系統預設題目四：{請填寫解答}。" },
+                { text: "系統預設題目五：{請填寫解答}。" }
+            ];
+        }
+    }
+
+    renderDictationQuestion();
+}
+
+// 渲染當前默書題目 (解析大括號 { } 為輸入框)
+function renderDictationQuestion() {
+    const qList = currentDictationArticle.dictation;
+    if (!qList || qList.length === 0) return;
+
+    const currentQ = qList[currentDictationIndex];
+    document.getElementById('dictation-counter').innerText = `第 ${currentDictationIndex + 1} / ${qList.length} 題`;
+    document.getElementById('dictation-title').innerText = currentDictationArticle.title;
+    document.getElementById('dictation-feedback').classList.add('hidden');
+    
+    document.getElementById('dictation-submit-btn').classList.remove('hidden');
+    document.getElementById('dictation-next-btn').classList.add('hidden');
+
+    // 把 {目標字詞} 轉成 HTML <input>
+    const box = document.getElementById('dictation-question-box');
+    const parsedText = currentQ.text.replace(/\{([^}]+)\}/g, function(match, answer) {
+        return `<input type="text" data-answer="${answer}" class="dictation-input border-b-2 border-teal-500 bg-teal-50/50 dark:bg-slate-800 dark:text-teal-300 text-center font-bold px-2 py-1 mx-1 focus:outline-none focus:border-teal-700 w-${Math.max(answer.length * 28, 80)}px" placeholder="點擊輸入 (${answer.length}字)" maxlength="${answer.length + 2}">`;
+    });
+
+    box.innerHTML = parsedText;
+    if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+}
+
+// 批改填空答案
+function checkDictationAnswer() {
+    const inputs = document.querySelectorAll('.dictation-input');
+    let isAllCorrect = true;
+
+    inputs.forEach(input => {
+        const expected = input.getAttribute('data-answer');
+        const actual = input.value.trim();
+
+        if (actual === expected) {
+            input.classList.remove('border-teal-500', 'border-red-500', 'bg-red-50');
+            input.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-700', 'dark:bg-emerald-900/30');
+            input.disabled = true;
+        } else {
+            isAllCorrect = false;
+            input.classList.remove('border-teal-500');
+            input.classList.add('border-red-500', 'bg-red-50', 'text-red-600', 'dark:bg-red-900/30');
+            input.value = `${actual || '空白'} (正解: ${expected})`;
+            input.disabled = true;
+        }
+    });
+
+    if (isAllCorrect) dictationCorrectCount++;
+
+    const feedback = document.getElementById('dictation-feedback');
+    feedback.classList.remove('hidden');
+    if (isAllCorrect) {
+        feedback.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 flex items-center gap-1"><i data-lucide="check-circle-2" class="w-5 h-5"></i> 完全默對！太厲害了。</span>`;
+    } else {
+        feedback.innerHTML = `<span class="text-red-500 flex items-center gap-1"><i data-lucide="x-circle" class="w-5 h-5"></i> 有字默錯囉，請對照紅框內的正確解答。</span>`;
+    }
+
+    document.getElementById('dictation-submit-btn').classList.add('hidden');
+    document.getElementById('dictation-next-btn').classList.remove('hidden');
+    if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+}
+
+// 下一題或完成結算
+function nextDictationQuestion() {
+    const qList = currentDictationArticle.dictation;
+    if (currentDictationIndex < qList.length - 1) {
+        currentDictationIndex++;
+        renderDictationQuestion();
+    } else {
+        // 完成此文章的所有默書，寫入儲存紀錄
+        const articleId = currentDictationArticle.id || currentDictationArticle.title;
+        saveProgress(articleId, dictationCorrectCount, qList.length);
+        alert(`《${currentDictationArticle.title}》默書完成！\n答對 ${dictationCorrectCount} / ${qList.length} 題。進度已更新至總表！`);
+    }
+}
     </script>
     <!-- 📊 學習進度彈出視窗 (Tailwind版) -->
 <div id="progressModal" class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 transition-opacity">
@@ -970,5 +1254,50 @@ window.addEventListener('click', function(event) {
         <div id="progressList" class="space-y-4"></div>
     </div>
 </div>
+<!-- ✍️ 默書練習區塊（貼在這裡） -->
+<div id="view-dictation" class="hidden space-y-6 max-w-4xl mx-auto px-4 py-6">
+    <!-- 選擇文章選單 -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 font-serif">範文名句默書</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">請在空格內填入正確的文言文字詞</p>
+        </div>
+        <select id="dictation-article-select" onchange="loadDictationArticle(this.value)" class="px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <!-- 由 JS 動態載入 db 文章列表 -->
+        </select>
+    </div>
+
+    <!-- 默書卡片 -->
+    <div id="dictation-card" class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-sm space-y-6">
+        <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-4">
+            <span id="dictation-counter" class="text-xs font-bold px-3 py-1 bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 rounded-full">第 1 / 1 題</span>
+            <span id="dictation-title" class="text-sm font-medium text-slate-500 dark:text-slate-400 font-serif">載入中...</span>
+        </div>
+
+        <!-- 挖空題目區域 -->
+        <div id="dictation-question-box" class="text-lg sm:text-xl font-serif text-slate-800 dark:text-slate-100 leading-relaxed tracking-wide min-h-[100px] flex items-center flex-wrap gap-2">
+            <!-- 動態產生挖空句子 -->
+        </div>
+
+        <!-- 檢查與下一題按鈕 -->
+        <div class="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+            <div id="dictation-feedback" class="text-sm font-medium hidden flex items-center gap-2"></div>
+            <div class="flex gap-2">
+                <button id="dictation-submit-btn" onclick="checkDictationAnswer()" class="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold rounded-xl transition flex items-center gap-2">
+                    <i data-lucide="check" class="w-4 h-4"></i> 檢查答案
+                </button>
+                <button id="dictation-next-btn" onclick="nextDictationQuestion()" class="hidden px-5 py-2.5 bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 text-white text-sm font-bold rounded-xl transition flex items-center gap-2">
+                    下一題 <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 📊 學習進度彈出視窗（這是你之前貼過的位置） -->
+<div id="progressModal" class="...">
+    ...
+</div>
+
 </body>
 </html>
